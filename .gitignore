@@ -1,0 +1,15 @@
+# Large dataset and compressed files
+IMDB Dataset.csv
+archive.zip
+*.csv
+*.zip
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Jupyter Notebook and VS Code local settings
+.ipynb_checkpoints/
+.vscode/
