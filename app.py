@@ -5,6 +5,12 @@ import gradio as gr
 from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
 
+try:
+    import spaces  # type: ignore
+    gpu_decorator = spaces.GPU
+except ImportError:
+    gpu_decorator = lambda fn: fn
+
 # Download required NLTK resources (runs once)
 nltk.download("stopwords", quiet=True)
 nltk.download("wordnet", quiet=True)
@@ -68,7 +74,7 @@ def clean_review(text: str) -> str:
             i += 1
     return " ".join(tagged_tokens)
 
-
+@gpu_decorator
 def analyze_sentiment(review_text: str):
     """Preprocess input text, vectorize it, and return sentiment probabilities."""
     if not review_text or not review_text.strip():
@@ -109,9 +115,9 @@ with gr.Blocks(title="IMDB Sentiment Analyzer") as demo:
         with gr.Column():
             sentiment_output = gr.Label(label="Predicted Sentiment & Confidence", num_top_classes=2)
             cleaned_output = gr.Textbox(
-                label="Preprocessed Text (Regex + Stopwords + Lemmatization)",
-                lines=4,
-                interactive=False,
+               label="Preprocessed Text (Regex + Stopwords + Lemmatization + Negation Tagging)",
+               lines=4,
+               interactive=False,
             )
 
     # Ready-to-click examples (including negation cases for live demo)
