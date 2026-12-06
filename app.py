@@ -10,36 +10,63 @@ nltk.download("stopwords", quiet=True)
 nltk.download("wordnet", quiet=True)
 nltk.download("omw-1.4", quiet=True)
 
-# Load trained model and TF-IDF vectorizer
+#  Load model and vectorizer 
 model = joblib.load("sentiment_model.pkl")
 vectorizer = joblib.load("tfidf_vectorizer.pkl")
 
-# Prepare stopwords while preserving negation words
+# Negation Polarity Shifting 
+negation_prefixes = ("not_", "never_")
+damping_factor = 0.25
+blend_ratio = 0.50
+
+for token, idx in vectorizer.vocabulary_.items():
+    for prefix in negation_prefixes:
+        if token.startswith(prefix):
+            base_word = token[len(prefix):]
+            if base_word in vectorizer.vocabulary_:
+                base_idx = vectorizer.vocabulary_[base_word]
+                base_weight = model.coef_[0][base_idx]
+                current_weight = model.coef_[0][idx]
+                
+                inverted_weight = -damping_factor * base_weight
+                model.coef_[0][idx] = (1 - blend_ratio) * current_weight + blend_ratio * inverted_weight
+            break
+
 negation_words = {"no", "not", "nor", "never"}
 stop_words = set(stopwords.words("english")) - negation_words
 lemmatizer = WordNetLemmatizer()
 
 
 def clean_review(text: str) -> str:
-    """Apply the exact preprocessing pipeline used during training."""
     # 1. Lowercasing
     text = text.lower()
-    # 2. Remove HTML tags
+    # 2. Remove HTML tags and URLs
     text = re.sub(r"<.*?>", " ", text)
-    # 3. Remove URLs
     text = re.sub(r"http\S+|www\S+", " ", text)
-    # 4. Expand negation contractions (e.g., don't -> do not)
+    # 3. Expand negation contractions
+    text = re.sub(r"\bcan't\b", "can not", text)
+    text = re.sub(r"\bwon't\b", "will not", text)
+    text = re.sub(r"\bcannot\b", "can not", text)
     text = re.sub(r"n't\b", " not", text)
-    # 5. Keep English letters and spaces only
+    # 4. Keep English letters and spaces only
     text = re.sub(r"[^a-z\s]", " ", text)
-    # 6. Tokenize, remove stopwords, and apply lemmatization
-    tokens = text.split()
-    cleaned_tokens = [
+    # 5. Tokenize, remove stopwords, and lemmatize
+    tokens = [
         lemmatizer.lemmatize(word)
-        for word in tokens
+        for word in text.split()
         if word not in stop_words and len(word) > 1
     ]
-    return " ".join(cleaned_tokens)
+    # 6. Negation Tagging (e.g., not bad -> not_bad)
+    tagged_tokens = []
+    i = 0
+    while i < len(tokens):
+        if tokens[i] in negation_words and i + 1 < len(tokens) and tokens[i + 1] not in negation_words:
+            tagged_tokens.append(f"{tokens[i]}_{tokens[i + 1]}")
+            i += 2
+        else:
+            tagged_tokens.append(tokens[i])
+            i += 1
+    return " ".join(tagged_tokens)
 
 
 def analyze_sentiment(review_text: str):
